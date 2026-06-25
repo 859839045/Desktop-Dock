@@ -1,0 +1,1207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: file:">
+  <title>桌面导航栏 - 设置</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      font-family: 'Microsoft YaHei', 'PingFang SC', system-ui, sans-serif;
+      background: #13131e;
+      color: #e8e8f0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* 顶部标题栏 */
+    .titlebar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      background: rgba(255,255,255,0.03);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      flex-shrink: 0;
+    }
+
+    .titlebar h1 {
+      font-size: 15px;
+      font-weight: 600;
+      color: #fff;
+      letter-spacing: 0.3px;
+    }
+
+    .btn-add-cat {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      background: rgba(99, 102, 241, 0.75);
+      border: none;
+      border-radius: 9px;
+      color: #fff;
+      font-size: 12px;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .btn-add-cat:hover {
+      background: rgba(99, 102, 241, 1);
+      transform: translateY(-1px);
+    }
+
+    /* 主内容区 */
+    .content {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* 左侧分类列表 */
+    .sidebar {
+      width: 185px;
+      background: rgba(255,255,255,0.025);
+      border-right: 1px solid rgba(255,255,255,0.07);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .sidebar-title {
+      padding: 12px 14px 8px;
+      font-size: 11px;
+      color: rgba(255,255,255,0.35);
+      letter-spacing: 0.5px;
+    }
+
+    .cat-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0 8px 8px;
+    }
+
+    .cat-list::-webkit-scrollbar {
+      width: 3px;
+    }
+
+    .cat-list::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.15);
+      border-radius: 2px;
+    }
+
+    .cat-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      margin-bottom: 2px;
+    }
+
+    .cat-item:hover {
+      background: rgba(255,255,255,0.06);
+    }
+
+    .cat-item.active {
+      background: rgba(99, 102, 241, 0.2);
+      border: 1px solid rgba(99, 102, 241, 0.35);
+    }
+
+    .cat-icon-badge {
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    .cat-info {
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .cat-name {
+      font-size: 12px;
+      font-weight: 500;
+      color: #ddd;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .cat-count {
+      font-size: 10px;
+      color: rgba(255,255,255,0.3);
+      margin-top: 1px;
+    }
+
+    .cat-item.active .cat-name {
+      color: rgba(180, 180, 255, 0.95);
+    }
+
+    .cat-delete-btn {
+      opacity: 0;
+      transition: opacity 0.15s;
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 5px;
+      font-size: 12px;
+      color: rgba(255,100,100,0.7);
+    }
+
+    .cat-item:hover .cat-delete-btn {
+      opacity: 1;
+    }
+
+    .cat-delete-btn:hover {
+      color: rgb(255,80,80);
+      background: rgba(255,80,80,0.12);
+    }
+
+    /* 右侧应用列表 */
+    .main-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      flex-shrink: 0;
+    }
+
+    .panel-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .panel-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .btn {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 12px;
+      border: none;
+      border-radius: 8px;
+      font-size: 12px;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-primary {
+      background: rgba(99, 102, 241, 0.7);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: rgba(99, 102, 241, 1);
+    }
+
+    .btn-secondary {
+      background: rgba(255,255,255,0.07);
+      color: rgba(255,255,255,0.75);
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255,255,255,0.12);
+    }
+
+    .btn-danger {
+      background: rgba(220, 50, 50, 0.6);
+      color: #fff;
+    }
+
+    .btn-danger:hover {
+      background: rgba(220, 50, 50, 0.9);
+    }
+
+    /* 拖拽区 */
+    .drop-zone {
+      border: 2px dashed rgba(255,255,255,0.12);
+      border-radius: 16px;
+      padding: 24px;
+      margin: 12px 16px;
+      text-align: center;
+      color: rgba(255,255,255,0.35);
+      font-size: 13px;
+      transition: all 0.2s ease;
+      cursor: default;
+      flex-shrink: 0;
+    }
+
+    .drop-zone .drop-icon {
+      font-size: 32px;
+      opacity: 0.4;
+      margin-bottom: 8px;
+    }
+
+    .drop-zone .drop-sub {
+      font-size: 11px;
+      color: rgba(255,255,255,0.25);
+      margin-top: 4px;
+    }
+
+    .drop-zone.drag-over {
+      border-color: rgba(99, 102, 241, 0.6);
+      background: rgba(99, 102, 241, 0.12);
+      color: rgba(180, 200, 255, 0.8);
+      transform: scale(1.02);
+    }
+
+    /* 应用列表 */
+    .app-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 16px;
+    }
+
+    .app-list::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .app-list::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.12);
+      border-radius: 2px;
+    }
+
+    .app-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 11px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.06);
+      margin-bottom: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .app-row:hover {
+      background: rgba(255,255,255,0.06);
+      border-color: rgba(255,255,255,0.1);
+    }
+
+    .app-row-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      object-fit: contain;
+      flex-shrink: 0;
+      background: rgba(255,255,255,0.06);
+    }
+
+    .app-row-icon-fallback {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, rgba(80,120,255,0.6), rgba(140,80,255,0.6));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .app-row-info {
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .app-row-name {
+      font-size: 13px;
+      font-weight: 500;
+      color: #ddd;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .app-row-path {
+      font-size: 10px;
+      color: rgba(255,255,255,0.3);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      margin-top: 2px;
+    }
+
+    .app-row-remove {
+      opacity: 0;
+      transition: opacity 0.15s;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      color: rgba(255,80,80,0.6);
+      font-size: 16px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      font-family: inherit;
+    }
+
+    .app-row:hover .app-row-remove {
+      opacity: 1;
+    }
+
+    .app-row-remove:hover {
+      background: rgba(255,80,80,0.12);
+      color: rgb(255,80,80);
+    }
+
+    /* 空状态 */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      gap: 12px;
+      color: rgba(255,255,255,0.25);
+    }
+
+    .empty-state .empty-icon {
+      font-size: 42px;
+      opacity: 0.5;
+    }
+
+    .empty-state p {
+      font-size: 13px;
+      text-align: center;
+      line-height: 1.6;
+    }
+
+    /* 提示文字 */
+    .no-category-tip {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      gap: 12px;
+      color: rgba(255,255,255,0.25);
+    }
+
+    /* 分类编辑弹窗 */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.65);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease;
+    }
+
+    .modal-overlay.show {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .modal {
+      background: #1a1a2e;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 18px;
+      padding: 24px;
+      width: 360px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+      transform: scale(0.94);
+      transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .modal-overlay.show .modal {
+      transform: scale(1);
+    }
+
+    .modal h2 {
+      font-size: 15px;
+      font-weight: 600;
+      color: #fff;
+      margin-bottom: 18px;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 11px;
+      color: rgba(255,255,255,0.45);
+      margin-bottom: 6px;
+      letter-spacing: 0.3px;
+    }
+
+    .form-input {
+      width: 100%;
+      padding: 9px 12px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 9px;
+      color: #fff;
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .form-input:focus {
+      border-color: rgba(99, 102, 241, 0.6);
+    }
+
+    .emoji-picker {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .emoji-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid transparent;
+      cursor: pointer;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease;
+    }
+
+    .emoji-btn:hover {
+      background: rgba(255,255,255,0.12);
+    }
+
+    .emoji-btn.selected {
+      background: rgba(99, 102, 241, 0.25);
+      border-color: rgba(99, 102, 241, 0.6);
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 20px;
+    }
+
+    /* 底部保存栏 */
+    .bottom-bar {
+      padding: 12px 18px;
+      background: rgba(255,255,255,0.025);
+      border-top: 1px solid rgba(255,255,255,0.06);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* 通知提示 */
+    .toast {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      background: rgba(40,200,100,0.85);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-family: 'Microsoft YaHei', sans-serif;
+      opacity: 0;
+      transform: translateY(-8px);
+      transition: all 0.2s ease;
+      z-index: 200;
+      pointer-events: none;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* 视觉优化主题：更清晰的设置面板层次 */
+    :root {
+      --surface-0: #eef1f5;
+      --surface-1: rgba(255,255,255,0.56);
+      --surface-2: rgba(255,255,255,0.78);
+      --stroke: rgba(20,25,35,0.10);
+      --stroke-strong: rgba(20,25,35,0.16);
+      --accent: #8b9cff;
+      --accent-soft: rgba(139,156,255,0.16);
+      --danger-soft: rgba(255,92,92,0.16);
+    }
+
+    body {
+      background:
+        radial-gradient(circle at 20% -10%, rgba(120,140,255,0.18), transparent 34%),
+        radial-gradient(circle at 90% 10%, rgba(190,198,214,0.28), transparent 30%),
+        var(--surface-0);
+      color: rgba(30,36,48,0.88);
+    }
+
+    .titlebar {
+      padding: 18px 22px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.82), rgba(242,244,248,0.64));
+      border-bottom-color: var(--stroke);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
+    }
+
+    .titlebar h1 {
+      font-size: 16px;
+      letter-spacing: 0.4px;
+    }
+
+    .sidebar {
+      background: rgba(255,255,255,0.38);
+      border-right-color: var(--stroke);
+    }
+
+    .sidebar-title {
+      color: rgba(30,36,48,0.46);
+      font-weight: 700;
+    }
+
+    .cat-item {
+      border: 1px solid transparent;
+      background: transparent;
+      transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+    }
+
+    .cat-item:hover {
+      background: var(--surface-1);
+      border-color: var(--stroke);
+      transform: translateX(2px);
+    }
+
+    .cat-item.active {
+      background: linear-gradient(135deg, rgba(130,150,255,0.22), rgba(255,255,255,0.58));
+      border-color: rgba(139,156,255,0.26);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.10), 0 10px 24px rgba(0,0,0,0.18);
+    }
+
+    .cat-icon-badge,
+    .app-row-icon,
+    .app-row-icon-fallback {
+      border-radius: 12px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 6px 14px rgba(0,0,0,0.20);
+    }
+
+    .panel-header {
+      background: rgba(255,255,255,0.28);
+      border-bottom-color: var(--stroke);
+    }
+
+    .btn,
+    .btn-add-cat {
+      border-radius: 10px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.10);
+    }
+
+    .btn-primary,
+    .btn-add-cat {
+      background: linear-gradient(135deg, rgba(117,132,255,0.92), rgba(148,92,246,0.86));
+    }
+
+    .btn-primary:hover,
+    .btn-add-cat:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: var(--surface-1);
+      border-color: var(--stroke);
+    }
+
+    .drop-zone {
+      background: rgba(255,255,255,0.025);
+      border-color: rgba(139,156,255,0.22);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
+    }
+
+    .drop-zone.drag-over {
+      background: var(--accent-soft);
+      border-color: rgba(139,156,255,0.62);
+      box-shadow: 0 12px 28px rgba(99,102,241,0.14), inset 0 1px 0 rgba(255,255,255,0.12);
+    }
+
+    .app-row {
+      background: linear-gradient(180deg, rgba(255,255,255,0.78), rgba(242,244,248,0.58));
+      border-color: var(--stroke);
+      border-radius: 14px;
+    }
+
+    .app-row:hover {
+      background: var(--surface-2);
+      border-color: var(--stroke-strong);
+      transform: translateY(-1px);
+      box-shadow: 0 10px 24px rgba(52,64,84,0.14);
+    }
+
+    .app-row-icon-fallback {
+      background: linear-gradient(135deg, rgba(88,126,255,0.86), rgba(166,94,255,0.82));
+      color: #fff;
+      font-weight: 700;
+    }
+
+    .modal-content {
+      background: linear-gradient(180deg, rgba(255,255,255,0.90), rgba(242,244,248,0.72)), rgba(246,247,250,0.96);
+      border-color: var(--stroke-strong);
+      box-shadow: 0 24px 70px rgba(0,0,0,0.48), inset 0 1px 0 rgba(255,255,255,0.10);
+    }
+
+    input {
+      background: rgba(255,255,255,0.68) !important;
+      border-color: var(--stroke) !important;
+    }
+
+    .titlebar h1,
+    .panel-title,
+    .cat-name,
+    .app-row-name,
+    input {
+      color: rgba(30,36,48,0.88) !important;
+    }
+
+    .app-row-path,
+    .cat-count,
+    .drop-zone,
+    .drop-zone .drop-sub {
+      color: rgba(30,36,48,0.46) !important;
+    }
+  </style>
+</head>
+<body>
+  <!-- 标题栏 -->
+  <div class="titlebar">
+    <h1>⚙️ 导航栏设置</h1>
+    <button class="btn-add-cat" id="btn-add-category">＋ 新建分类</button>
+  </div>
+
+  <!-- 主内容 -->
+  <div class="content">
+    <!-- 左侧分类 -->
+    <div class="sidebar">
+      <div class="sidebar-title">分类列表</div>
+      <div class="cat-list" id="cat-list"></div>
+    </div>
+
+    <!-- 右侧应用 -->
+    <div class="main-panel">
+      <div class="panel-header" id="panel-header" style="display:none">
+        <div class="panel-title" id="panel-title">选择一个分类</div>
+        <div class="panel-actions">
+          <button class="btn btn-secondary" id="btn-edit-cat">✏️ 编辑分类</button>
+          <button class="btn btn-primary" id="btn-add-app">＋ 手动选择程序</button>
+        </div>
+      </div>
+
+      <!-- 拖拽区：直接拖入桌面快捷方式 -->
+      <div class="drop-zone" id="drop-zone" style="display:none">
+        <div class="drop-icon">📥</div>
+        <div>把桌面快捷方式拖到这里</div>
+        <div class="drop-sub">支持 .lnk 快捷方式、.exe 程序、.url 链接</div>
+      </div>
+
+      <div class="app-list" id="app-list">
+        <div class="no-category-tip">
+          <div style="font-size:36px;opacity:0.3">📂</div>
+          <p style="font-size:13px;color:rgba(255,255,255,0.25)">左侧选择或新建分类<br>然后拖入桌面快捷方式</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 保存按钮 -->
+  <div class="bottom-bar">
+    <button class="btn btn-secondary" id="btn-reload">↺ 重新加载</button>
+    <button class="btn btn-primary" id="btn-save">✓ 保存并应用</button>
+  </div>
+
+  <!-- 添加/编辑分类弹窗 -->
+  <div class="modal-overlay" id="cat-modal">
+    <div class="modal">
+      <h2 id="modal-title">新建分类</h2>
+      <div class="form-group">
+        <label class="form-label">分类名称</label>
+        <input type="text" class="form-input" id="cat-name-input" placeholder="例：工作、游戏、设计...">
+      </div>
+      <div class="form-group">
+        <label class="form-label">选择图标</label>
+        <div class="emoji-picker" id="emoji-picker"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="modal-cancel">取消</button>
+        <button class="btn btn-primary" id="modal-confirm">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const dockApi = window.desktopDock;
+
+    function showLoadError(error) {
+      console.error(error);
+      const appList = document.getElementById('app-list');
+      if (appList) appList.textContent = '加载失败，请查看 runtime.log';
+    }
+
+    function genId() {
+      return 'cat-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+    }
+
+    let dockData = null;
+    let selectedCatId = null;
+    let editingCatId = null;
+    let selectedEmoji = '📁';
+    let iconSaveTimer = null;
+    const iconRequests = new Map();
+    const pendingIconCacheUpdates = new Map();
+
+    const EMOJIS = ['📁','⭐','🎮','💼','🎨','🎵','🌐','🔧','📷','📝','🏠','🚀','💡','🔒','📦','⚙️','🎬','📚','💰','🏋️'];
+
+    function hasUsableIcon(iconDataUrl) {
+      return Boolean(iconDataUrl && iconDataUrl.length > 2000);
+    }
+
+    function scheduleIconCacheSave() {
+      if (!dockApi || pendingIconCacheUpdates.size === 0) return;
+      clearTimeout(iconSaveTimer);
+      iconSaveTimer = setTimeout(() => {
+        const updates = Array.from(pendingIconCacheUpdates, ([path, iconCache]) => ({ path, iconCache }));
+        pendingIconCacheUpdates.clear();
+        dockApi.invoke('update-icon-caches', updates).catch(error => console.error(error));
+      }, 1200);
+    }
+
+    function requestAppIcon(iconPath) {
+      if (!iconPath) return Promise.resolve(null);
+      if (iconRequests.has(iconPath)) return iconRequests.get(iconPath);
+      const request = dockApi.invoke('get-app-icon', iconPath)
+        .catch(error => {
+          console.error(error);
+          return null;
+        })
+        .finally(() => iconRequests.delete(iconPath));
+      iconRequests.set(iconPath, request);
+      return request;
+    }
+
+    // 初始化
+    async function init() {
+      try {
+        if (!dockApi) throw new Error('preload API 未加载');
+        dockData = await dockApi.invoke('load-data');
+        renderSidebar();
+        buildEmojiPicker();
+        setupDropZone();
+      } catch (error) {
+        showLoadError(error);
+      }
+    }
+
+    function buildEmojiPicker() {
+      const picker = document.getElementById('emoji-picker');
+      picker.innerHTML = '';
+      EMOJIS.forEach(em => {
+        const btn = document.createElement('button');
+        btn.className = 'emoji-btn' + (em === selectedEmoji ? ' selected' : '');
+        btn.textContent = em;
+        btn.onclick = () => {
+          selectedEmoji = em;
+          picker.querySelectorAll('.emoji-btn').forEach(b => b.classList.remove('selected'));
+          btn.classList.add('selected');
+        };
+        picker.appendChild(btn);
+      });
+    }
+
+    // 拖拽区设置
+    function setupDropZone() {
+      const zone = document.getElementById('drop-zone');
+
+      zone.addEventListener('dragenter', (e) => {
+        e.preventDefault();
+        if (!selectedCatId) return;
+        zone.classList.add('drag-over');
+      });
+
+      zone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+      });
+
+      zone.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        zone.classList.remove('drag-over');
+      });
+
+      zone.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        zone.classList.remove('drag-over');
+
+        if (!selectedCatId) {
+          showToast('⚠️ 请先选择一个分类', true);
+          return;
+        }
+
+        const files = e.dataTransfer.files;
+        if (!files || files.length === 0) return;
+
+        const filePaths = [];
+        for (let i = 0; i < files.length; i++) filePaths.push(files[i].path);
+
+        const result = await dockApi.invoke('add-shortcuts-to-category', filePaths, selectedCatId);
+        if (result.success) {
+          dockData = await dockApi.invoke('load-data');
+          renderSidebar();
+          renderApps();
+          const names = result.added.map(a => a.name).join('、');
+          if (names) showToast(`✅ 已添加：${names}`);
+          else showToast('⚠️ 这些程序已存在于分类中');
+        } else {
+          showToast('❌ 添加失败', true);
+        }
+      });
+
+      // 整个 app-list 区域也支持拖拽
+      const appList = document.getElementById('app-list');
+      appList.addEventListener('dragenter', (e) => {
+        e.preventDefault();
+        if (!selectedCatId) return;
+      });
+      appList.addEventListener('dragover', (e) => {
+        e.preventDefault();
+      });
+      appList.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        if (!selectedCatId) {
+          showToast('⚠️ 请先选择一个分类', true);
+          return;
+        }
+        const files = e.dataTransfer.files;
+        if (!files || files.length === 0) return;
+        const filePaths = [];
+        for (let i = 0; i < files.length; i++) filePaths.push(files[i].path);
+        const result = await dockApi.invoke('add-shortcuts-to-category', filePaths, selectedCatId);
+        if (result.success) {
+          dockData = await dockApi.invoke('load-data');
+          renderSidebar();
+          renderApps();
+          const names = result.added.map(a => a.name).join('、');
+          if (names) showToast(`✅ 已添加：${names}`);
+        }
+      });
+    }
+
+    function renderSidebar() {
+      const list = document.getElementById('cat-list');
+      list.innerHTML = '';
+      if (!dockData || !dockData.categories || dockData.categories.length === 0) {
+        list.innerHTML = '<div style="padding:12px;font-size:11px;color:rgba(255,255,255,0.25);text-align:center;">暂无分类</div>';
+        return;
+      }
+      dockData.categories.forEach(cat => {
+        const item = document.createElement('div');
+        item.className = 'cat-item' + (cat.id === selectedCatId ? ' active' : '');
+        const iconBadge = document.createElement('span');
+        iconBadge.className = 'cat-icon-badge';
+        iconBadge.textContent = cat.icon || '📁';
+
+        const catInfo = document.createElement('div');
+        catInfo.className = 'cat-info';
+        const catName = document.createElement('div');
+        catName.className = 'cat-name';
+        catName.textContent = cat.name;
+        const catCount = document.createElement('div');
+        catCount.className = 'cat-count';
+        catCount.textContent = `${(cat.apps || []).length} 个程序`;
+        catInfo.appendChild(catName);
+        catInfo.appendChild(catCount);
+
+        const deleteBtn = document.createElement('span');
+        deleteBtn.className = 'cat-delete-btn';
+        deleteBtn.dataset.id = cat.id;
+        deleteBtn.title = '删除分类';
+        deleteBtn.textContent = '🗑';
+
+        item.appendChild(iconBadge);
+        item.appendChild(catInfo);
+        item.appendChild(deleteBtn);
+        item.addEventListener('click', (e) => {
+          if (e.target.classList.contains('cat-delete-btn')) return;
+          selectedCatId = cat.id;
+          renderSidebar();
+          renderApps();
+        });
+        deleteBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (confirm(`确认删除分类「${cat.name}」及其中所有程序吗？`)) {
+            dockData.categories = dockData.categories.filter(c => c.id !== cat.id);
+            if (selectedCatId === cat.id) selectedCatId = null;
+            renderSidebar();
+            renderApps();
+          }
+        });
+        list.appendChild(item);
+      });
+    }
+
+    function renderApps() {
+      const appList = document.getElementById('app-list');
+      const panelHeader = document.getElementById('panel-header');
+      const panelTitle = document.getElementById('panel-title');
+      const dropZone = document.getElementById('drop-zone');
+
+      if (!selectedCatId) {
+        panelHeader.style.display = 'none';
+        dropZone.style.display = 'none';
+        appList.innerHTML = `<div class="no-category-tip">
+          <div style="font-size:36px;opacity:0.3">📂</div>
+          <p style="font-size:13px;color:rgba(255,255,255,0.25)">左侧选择或新建分类<br>然后拖入桌面快捷方式</p>
+        </div>`;
+        return;
+      }
+
+      const cat = dockData.categories.find(c => c.id === selectedCatId);
+      if (!cat) return;
+
+      panelHeader.style.display = 'flex';
+      panelTitle.textContent = `${cat.icon || '📁'} ${cat.name}`;
+      dropZone.style.display = 'block';
+      appList.innerHTML = '';
+
+      if (!cat.apps || cat.apps.length === 0) {
+        appList.innerHTML = `<div class="empty-state">
+          <div class="empty-icon">📥</div>
+          <p>还没有程序<br>把桌面快捷方式拖到上方区域即可添加<br>或点击「手动选择程序」浏览文件</p>
+        </div>`;
+        return;
+      }
+
+      cat.apps.forEach((app, idx) => {
+        const row = document.createElement('div');
+        row.className = 'app-row';
+
+        if (hasUsableIcon(app.iconCache)) {
+          const img = document.createElement('img');
+          img.className = 'app-row-icon';
+          img.src = app.iconCache;
+          img.onerror = () => { img.style.display = 'none'; };
+          row.appendChild(img);
+        } else {
+          const fallback = document.createElement('div');
+          fallback.className = 'app-row-icon-fallback';
+          fallback.textContent = (app.name || '?').charAt(0).toUpperCase();
+          row.appendChild(fallback);
+          requestAppIcon(app.targetPath || app.path).then(dataUrl => {
+            if (hasUsableIcon(dataUrl)) {
+              app.iconCache = dataUrl;
+              pendingIconCacheUpdates.set(app.path, dataUrl);
+              scheduleIconCacheSave();
+              const fb = row.querySelector('.app-row-icon-fallback');
+              if (fb) {
+                const img = document.createElement('img');
+                img.className = 'app-row-icon';
+                img.src = dataUrl;
+                fb.replaceWith(img);
+              }
+            }
+          });
+        }
+
+        const appInfo = document.createElement('div');
+        appInfo.className = 'app-row-info';
+        const appName = document.createElement('div');
+        appName.className = 'app-row-name';
+        appName.textContent = app.name;
+        const appPath = document.createElement('div');
+        appPath.className = 'app-row-path';
+        appPath.textContent = app.path;
+        appInfo.appendChild(appName);
+        appInfo.appendChild(appPath);
+
+        const removeBtn = document.createElement('button');
+        removeBtn.className = 'app-row-remove';
+        removeBtn.dataset.idx = idx;
+        removeBtn.title = '移除';
+        removeBtn.textContent = '✕';
+
+        row.appendChild(appInfo);
+        row.appendChild(removeBtn);
+
+        removeBtn.addEventListener('click', async () => {
+          await dockApi.invoke('remove-app-from-category', cat.id, app.path);
+          dockData = await dockApi.invoke('load-data');
+          renderSidebar();
+          renderApps();
+          showToast('🗑 已移除');
+        });
+
+        appList.appendChild(row);
+      });
+    }
+
+    // 手动选择程序（保留原有浏览功能）
+    document.getElementById('btn-add-app').addEventListener('click', async () => {
+      const filePath = await dockApi.invoke('browse-app');
+      if (!filePath) return;
+
+      const cat = dockData.categories.find(c => c.id === selectedCatId);
+      if (!cat) return;
+
+      // 直接用 IPC 添加
+      const result = await dockApi.invoke('add-shortcuts-to-category', [filePath], cat.id);
+      if (result.success) {
+        dockData = await dockApi.invoke('load-data');
+        renderSidebar();
+        renderApps();
+        const names = result.added.map(a => a.name).join('、');
+        if (names) showToast(`✅ 已添加：${names}`);
+        else showToast('⚠️ 该程序已存在于分类中');
+      }
+    });
+
+    // 新建分类
+    document.getElementById('btn-add-category').addEventListener('click', () => {
+      editingCatId = null;
+      document.getElementById('modal-title').textContent = '新建分类';
+      document.getElementById('cat-name-input').value = '';
+      selectedEmoji = '📁';
+      buildEmojiPicker();
+      showModal();
+    });
+
+    // 编辑分类
+    document.getElementById('btn-edit-cat').addEventListener('click', () => {
+      const cat = dockData.categories.find(c => c.id === selectedCatId);
+      if (!cat) return;
+      editingCatId = cat.id;
+      document.getElementById('modal-title').textContent = '编辑分类';
+      document.getElementById('cat-name-input').value = cat.name;
+      selectedEmoji = cat.icon || '📁';
+      buildEmojiPicker();
+      showModal();
+    });
+
+    // 模态框确认
+    document.getElementById('modal-confirm').addEventListener('click', () => {
+      const name = document.getElementById('cat-name-input').value.trim();
+      if (!name) {
+        document.getElementById('cat-name-input').focus();
+        return;
+      }
+
+      if (editingCatId) {
+        const cat = dockData.categories.find(c => c.id === editingCatId);
+        if (cat) {
+          cat.name = name;
+          cat.icon = selectedEmoji;
+        }
+      } else {
+        dockData.categories.push({
+          id: genId(),
+          name,
+          icon: selectedEmoji,
+          apps: []
+        });
+      }
+
+      hideModal();
+      renderSidebar();
+      renderApps();
+    });
+
+    document.getElementById('modal-cancel').addEventListener('click', hideModal);
+
+    function showModal() {
+      document.getElementById('cat-modal').classList.add('show');
+      setTimeout(() => document.getElementById('cat-name-input').focus(), 100);
+    }
+
+    function hideModal() {
+      document.getElementById('cat-modal').classList.remove('show');
+    }
+
+    document.getElementById('cat-modal').addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) hideModal();
+    });
+
+    // 保存
+    document.getElementById('btn-save').addEventListener('click', async () => {
+      const result = await dockApi.invoke('save-data', dockData);
+      if (result) {
+        showToast('✅ 设置已保存，导航栏已更新');
+      } else {
+        showToast('❌ 保存失败', true);
+      }
+    });
+
+    // 重新加载
+    document.getElementById('btn-reload').addEventListener('click', async () => {
+      dockData = await dockApi.invoke('load-data');
+      renderSidebar();
+      renderApps();
+      showToast('↺ 已重新加载数据');
+    });
+
+    // Enter 键确认模态框
+    document.getElementById('cat-name-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') document.getElementById('modal-confirm').click();
+    });
+
+    // 监听外部数据更新
+    dockApi.on('data-updated', async () => {
+      dockData = await dockApi.invoke('load-data');
+      renderSidebar();
+      renderApps();
+    });
+
+    function showToast(msg, isError = false) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.style.background = isError ? 'rgba(220,50,50,0.85)' : 'rgba(40,200,100,0.85)';
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2200);
+    }
+
+    // 全局防止默认拖拽行为
+    document.addEventListener('dragover', (e) => e.preventDefault());
+    document.addEventListener('drop', (e) => {
+      // 只在非 drop-zone 和非 app-list 的区域阻止默认
+      if (!e.target.closest('.drop-zone') && !e.target.closest('.app-list')) {
+        e.preventDefault();
+      }
+    });
+
+    init();
+  </script>
+</body>
+</html>

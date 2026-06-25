@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: file:">
+  <title>Desktop Dock</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+      user-select: none;
+      font-family: 'Microsoft YaHei', 'PingFang SC', 'Segoe UI', sans-serif;
+    }
+
+    :root {
+      --dock-shell: rgba(12, 16, 24, 0.40);
+      --dock-shell-strong: rgba(12, 16, 24, 0.56);
+      --dock-surface: rgba(255, 255, 255, 0.08);
+      --dock-surface-strong: rgba(255, 255, 255, 0.14);
+      --dock-border: rgba(255, 255, 255, 0.20);
+      --dock-text: rgba(255, 255, 255, 0.92);
+      --dock-text-muted: rgba(255, 255, 255, 0.68);
+      --dock-accent: rgba(133, 160, 255, 0.24);
+    }
+
+    #dock-container {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 56px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 0 10px 8px;
+    }
+
+    #dock-bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-height: 50px;
+      padding: 0 14px;
+      border: 1px solid var(--dock-border);
+      border-radius: 26px;
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.06)),
+        var(--dock-shell);
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
+      box-shadow:
+        0 18px 44px rgba(5, 8, 16, 0.30),
+        0 4px 12px rgba(5, 8, 16, 0.16),
+        inset 0 1px 0 rgba(255, 255, 255, 0.24),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+      -webkit-app-region: drag;
+    }
+
+    #dock-bar > * {
+      -webkit-app-region: no-drag;
+    }
+
+    #loading {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      color: var(--dock-text-muted);
+      font-size: 11px;
+      letter-spacing: 0;
+    }
+
+    .divider {
+      width: 1px;
+      height: 22px;
+      margin: 0 2px;
+      flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .category-item {
+      width: 60px;
+      height: 40px;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), background 0.22s ease, box-shadow 0.22s ease;
+    }
+
+    .category-item:hover {
+      background: rgba(255, 255, 255, 0.10);
+      transform: translateY(-2px);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+
+    .category-item.drag-over {
+      background: rgba(110, 140, 255, 0.22) !important;
+      transform: translateY(-4px) scale(1.06) !important;
+      box-shadow: 0 0 24px rgba(110, 140, 255, 0.22), 0 8px 20px rgba(5, 8, 16, 0.18);
+      border: 1px solid rgba(160, 180, 255, 0.44);
+    }
+
+    .category-icon {
+      font-size: 18px;
+      line-height: 1;
+      margin-bottom: 2px;
+      transition: transform 0.2s ease;
+    }
+
+    .category-item:hover .category-icon {
+      transform: scale(1.12);
+    }
+
+    .category-item.drag-over .category-icon {
+      transform: scale(1.22);
+    }
+
+    .category-name {
+      max-width: 52px;
+      font-size: 9px;
+      color: var(--dock-text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-align: center;
+    }
+
+    .add-category-btn,
+    .settings-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      opacity: 0.55;
+      transition: opacity 0.2s ease, transform 0.2s ease, background 0.2s ease;
+    }
+
+    .add-category-btn:hover,
+    .settings-btn:hover {
+      opacity: 1;
+      transform: translateY(-1px);
+      background: rgba(255, 255, 255, 0.10);
+    }
+
+    .add-category-btn svg,
+    .settings-btn svg {
+      width: 16px;
+      height: 16px;
+      fill: rgba(255, 255, 255, 0.88);
+    }
+
+    .drag-overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      pointer-events: none;
+      z-index: 100;
+      border: 2px solid rgba(110, 140, 255, 0.26);
+      border-radius: 26px;
+      background: rgba(110, 140, 255, 0.08);
+    }
+
+    .drag-overlay.visible {
+      display: block;
+    }
+
+    .app-popup {
+      position: fixed;
+      left: var(--popup-left, 50%);
+      bottom: 62px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(-50%) translateY(12px) scale(0.96);
+      transform-origin: center bottom;
+      transition: opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+      z-index: 9999;
+      padding: 12px 12px 16px;
+      border-radius: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background:
+        linear-gradient(180deg, rgba(18, 24, 36, 0.64), rgba(18, 24, 36, 0.38)),
+        rgba(12, 16, 24, 0.18);
+      backdrop-filter: blur(30px) saturate(180%);
+      -webkit-backdrop-filter: blur(30px) saturate(180%);
+      box-shadow:
+        0 22px 48px rgba(4, 7, 14, 0.30),
+        0 8px 18px rgba(4, 7, 14, 0.16),
+        inset 0 1px 0 rgba(255, 255, 255, 0.20),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+      box-sizing: border-box;
+      max-width: calc(100vw - 24px);
+      max-height: calc(100vh - 72px);
+      overflow: visible;
+      -webkit-app-region: no-drag;
+    }
+
+    .app-popup.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0) scale(1);
+    }
+
+    .app-popup-inner {
+      display: grid;
+      grid-template-columns: repeat(5, 72px);
+      gap: 8px;
+      min-width: 340px;
+      width: auto;
+      max-width: calc(100vw - 48px);
+      max-height: calc(100vh - 104px);
+      padding: 10px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.06)),
+        var(--dock-surface);
+      backdrop-filter: blur(18px) saturate(160%);
+      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+    }
+
+    .app-popup-inner::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    .app-popup-inner::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.20);
+      border-radius: 999px;
+    }
+
+    .popup-arrow {
+      position: absolute;
+      left: var(--arrow-left, 50%);
+      bottom: 5px;
+      width: 16px;
+      height: 10px;
+      transform: translateX(-50%);
+      border-left: 8px solid transparent;
+      border-right: 8px solid transparent;
+      border-top: 10px solid rgba(18, 24, 36, 0.66);
+      filter: drop-shadow(0 3px 8px rgba(4, 7, 14, 0.18));
+      pointer-events: none;
+    }
+
+    .app-item {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      width: 72px;
+      min-width: 72px;
+      max-width: 76px;
+      padding: 8px 6px 7px;
+      border-radius: 15px;
+      cursor: pointer;
+      transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), background 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .app-item:hover {
+      background: rgba(255, 255, 255, 0.10);
+      transform: translateY(-2px) scale(1.03);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    }
+
+    .app-item:active {
+      transform: scale(0.95);
+    }
+
+    .app-remove-btn {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      width: 16px;
+      height: 16px;
+      border: none;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(220, 50, 50, 0.88);
+      color: #fff;
+      font-size: 9px;
+      opacity: 0;
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+      font-family: inherit;
+    }
+
+    .app-item:hover .app-remove-btn {
+      opacity: 1;
+    }
+
+    .app-icon,
+    .app-icon-fallback {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      flex-shrink: 0;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 14px rgba(4, 7, 14, 0.16);
+    }
+
+    .app-icon {
+      object-fit: contain;
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .app-icon-fallback {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, rgba(88, 126, 255, 0.86), rgba(166, 94, 255, 0.82));
+      color: #fff;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .app-name {
+      max-width: 58px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-align: center;
+      font-size: 9px;
+      color: var(--dock-text);
+    }
+
+    .drop-zone-empty {
+      grid-column: 1 / -1;
+      padding: 14px 24px;
+      border: 2px dashed rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      text-align: center;
+      color: var(--dock-text-muted);
+      font-size: 11px;
+      transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+      cursor: default;
+    }
+
+    .drop-zone-empty.drag-active {
+      border-color: rgba(160, 180, 255, 0.60);
+      background: rgba(110, 140, 255, 0.12);
+      color: rgba(232, 238, 255, 0.92);
+    }
+
+    .add-flash {
+      animation: flashPulse 0.5s ease-out;
+    }
+
+    @keyframes flashPulse {
+      0% {
+        box-shadow: 0 0 0 rgba(110, 140, 255, 0);
+      }
+      40% {
+        box-shadow: 0 0 18px rgba(110, 140, 255, 0.34);
+      }
+      100% {
+        box-shadow: 0 0 0 rgba(110, 140, 255, 0);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="dock-container">
+    <div id="dock-bar">
+      <div id="loading">加载中...</div>
+    </div>
+    <div class="drag-overlay" id="drag-overlay"></div>
+  </div>
+
+  <div id="popup-container"></div>
+
+  <script>
+    const dockApi = window.desktopDock;
+    const state = {
+      dockData: null,
+      activePopup: null,
+      activeCategoryId: null,
+      hideTimer: null,
+      iconSaveTimer: null,
+      iconLoadTimers: new Set(),
+      popupVersion: 0,
+      iconRequests: new Map(),
+      pendingIconCacheUpdates: new Map(),
+      isDragging: false
+    };
+
+    function hasUsableIcon(iconDataUrl) {
+      return Boolean(iconDataUrl && iconDataUrl.length > 2000);
+    }
+
+    function createSvgIcon(pathData, viewBox = '0 0 24 24') {
+      return `<svg viewBox="${viewBox}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="${pathData}"/></svg>`;
+    }
+
+    function createDivider() {
+      const divider = document.createElement('div');
+      divider.className = 'divider';
+      return divider;
+    }
+
+    function createLoadingLabel(text) {
+      const loading = document.createElement('div');
+      loading.id = 'loading';
+      loading.textContent = text;
+      return loading;
+    }
+
+    function showLoadError(error) {
+      console.error(error);
+      const bar = document.getElementById('dock-bar');
+      bar.replaceChildren(createLoadingLabel('加载失败，请查看 runtime.log'));
+    }
+
+    function clearHideTimer() {
+      if (state.hideTimer) {
+        clearTimeout(state.hideTimer);
+        state.hideTimer = null;
+      }
+    }
+
+    function startHideTimer() {
+      clearHideTimer();
+      state.hideTimer = setTimeout(() => {
+        hideAllPopups();
+      }, 220);
+    }
+
+    function hideAllPopups() {
+      clearHideTimer();
+      state.popupVersion += 1;
+      for (const timer of state.iconLoadTimers) {
+        clearTimeout(timer);
+      }
+      state.iconLoadTimers.clear();
+      const container = document.getElementById('popup-container');
+      container.innerHTML = '';
+      state.activePopup = null;
+      state.activeCategoryId = null;
+    }
+
+    function scheduleIconCacheSave() {
+      if (!dockApi || state.pendingIconCacheUpdates.size === 0) return;
+      clearTimeout(state.iconSaveTimer);
+      state.iconSaveTimer = setTimeout(() => {
+        const updates = Array.from(state.pendingIconCacheUpdates, ([path, iconCache]) => ({ path, iconCache }));
+        state.pendingIconCacheUpdates.clear();
+        dockApi.invoke('update-icon-caches', updates).catch((error) => console.error(error));
+      }, 1200);
+    }
+
+    function requestAppIcon(iconPath) {
+      if (!iconPath) return Promise.resolve(null);
+      if (state.iconRequests.has(iconPath)) {
+        return state.iconRequests.get(iconPath);
+      }
+      const request = dockApi.invoke('get-app-icon', iconPath)
+        .catch((error) => {
+          console.error(error);
+          return null;
+        })
+        .finally(() => state.iconRequests.delete(iconPath));
+      state.iconRequests.set(iconPath, request);
+      return request;
+    }
+
+    function queuePopupIconLoad(appItem, item, version, index) {
+      const iconPath = appItem.targetPath || appItem.path;
+      const timer = setTimeout(() => {
+        state.iconLoadTimers.delete(timer);
+        if (version !== state.popupVersion || !item.isConnected) return;
+        requestAppIcon(iconPath).then((dataUrl) => {
+          if (!dataUrl || version !== state.popupVersion || !item.isConnected) return;
+          appItem.iconCache = dataUrl;
+          state.pendingIconCacheUpdates.set(appItem.path, dataUrl);
+          scheduleIconCacheSave();
+          const currentIcon = item.querySelector('.app-icon, .app-icon-fallback');
+          if (!currentIcon || currentIcon.classList.contains('app-icon')) return;
+          const icon = document.createElement('img');
+          icon.className = 'app-icon';
+          icon.alt = appItem.name;
+          icon.src = dataUrl;
+          icon.onerror = () => {
+            if (item.isConnected && item.contains(icon)) {
+              item.replaceChild(createAppIconFallback(appItem.name), icon);
+            }
+          };
+          currentIcon.replaceWith(icon);
+        });
+      }, 240 + index * 80);
+      state.iconLoadTimers.add(timer);
+    }
+
+    async function refreshDock(reopenCategoryId = null) {
+      if (!dockApi) return;
+      const targetCategoryId = reopenCategoryId || state.activeCategoryId;
+      hideAllPopups();
+      state.dockData = await dockApi.invoke('load-data');
+      renderDock();
+
+      if (!targetCategoryId) return;
+      requestAnimationFrame(() => {
+        const anchor = document.querySelector(`[data-category-id="${targetCategoryId}"]`);
+        const category = state.dockData && Array.isArray(state.dockData.categories)
+          ? state.dockData.categories.find((item) => item.id === targetCategoryId)
+          : null;
+        if (anchor && category) {
+          showPopup(category, anchor);
+        }
+      });
+    }
+
+    function createCategoryItem(category) {
+      const item = document.createElement('div');
+      item.className = 'category-item';
+      item.dataset.categoryId = category.id;
+      item.title = category.name;
+
+      const icon = document.createElement('span');
+      icon.className = 'category-icon';
+      icon.textContent = category.icon || '📁';
+
+      const name = document.createElement('span');
+      name.className = 'category-name';
+      name.textContent = category.name;
+
+      item.appendChild(icon);
+      item.appendChild(name);
+
+      item.addEventListener('mouseenter', () => {
+        if (state.isDragging) return;
+        clearHideTimer();
+        showPopup(category, item);
+      });
+
+      item.addEventListener('mouseleave', () => {
+        if (state.isDragging) return;
+        startHideTimer();
+      });
+
+      item.addEventListener('dragenter', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        state.isDragging = true;
+        clearHideTimer();
+        hideAllPopups();
+        item.classList.add('drag-over');
+        document.getElementById('drag-overlay').classList.add('visible');
+      });
+
+      item.addEventListener('dragover', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+
+      item.addEventListener('dragleave', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        item.classList.remove('drag-over');
+      });
+
+      item.addEventListener('drop', async (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        item.classList.remove('drag-over');
+        document.getElementById('drag-overlay').classList.remove('visible');
+        state.isDragging = false;
+
+        const files = event.dataTransfer.files;
+        if (!files || files.length === 0) return;
+
+        const filePaths = [];
+        for (let index = 0; index < files.length; index += 1) {
+          filePaths.push(files[index].path);
+        }
+
+        const result = await dockApi.invoke('add-shortcuts-to-category', filePaths, category.id);
+        if (result && result.success) {
+          await refreshDock();
+        }
+      });
+
+      return item;
+    }
+
+    function createAppIconFallback(name) {
+      const fallback = document.createElement('div');
+      fallback.className = 'app-icon-fallback';
+      fallback.textContent = (name && name.charAt(0)) ? name.charAt(0).toUpperCase() : 'A';
+      return fallback;
+    }
+
+    function createAppItem(category, appItem, anchorEl, loadIndex = 0) {
+      const item = document.createElement('div');
+      item.className = 'app-item';
+      item.title = appItem.name;
+
+      const removeBtn = document.createElement('button');
+      removeBtn.className = 'app-remove-btn';
+      removeBtn.textContent = '×';
+      removeBtn.addEventListener('click', async (event) => {
+        event.stopPropagation();
+        await dockApi.invoke('remove-app-from-category', category.id, appItem.path);
+        await refreshDock(category.id);
+      });
+
+      const fallback = createAppIconFallback(appItem.name);
+      item.appendChild(removeBtn);
+      item.appendChild(fallback);
+
+      if (hasUsableIcon(appItem.iconCache)) {
+        const icon = document.createElement('img');
+        icon.className = 'app-icon';
+        icon.alt = appItem.name;
+        icon.src = appItem.iconCache;
+        icon.onerror = () => {
+          if (item.contains(icon)) {
+            item.replaceChild(createAppIconFallback(appItem.name), icon);
+          }
+        };
+        if (item.contains(fallback)) {
+          item.replaceChild(icon, fallback);
+        }
+      } else {
+        queuePopupIconLoad(appItem, item, state.popupVersion, loadIndex);
+      }
+
+      const name = document.createElement('span');
+      name.className = 'app-name';
+      name.textContent = appItem.name;
+      item.appendChild(name);
+
+      item.addEventListener('click', (event) => {
+        if (event.target.closest('.app-remove-btn')) return;
+        dockApi.invoke('launch-app', appItem.path).then((result) => {
+          if (!result || !result.success) {
+            console.error(`启动失败: ${(result && result.error) || appItem.path}`);
+            item.classList.add('add-flash');
+            setTimeout(() => item.classList.remove('add-flash'), 500);
+            return;
+          }
+          hideAllPopups();
+        }).catch((error) => {
+          console.error(error);
+          item.classList.add('add-flash');
+          setTimeout(() => item.classList.remove('add-flash'), 500);
+        });
+      });
+
+      return item;
+    }
+
+    function positionPopup(popup, anchorEl) {
+      if (!popup || !anchorEl) return;
+      const anchorRect = anchorEl.getBoundingClientRect();
+      const popupWidth = Math.max(popup.offsetWidth, 1);
+      const viewportWidth = document.documentElement.clientWidth || window.innerWidth || popupWidth;
+      const anchorCenterX = anchorRect.left + anchorRect.width / 2;
+      const minCenterX = popupWidth / 2 + 12;
+      const maxCenterX = viewportWidth - popupWidth / 2 - 12;
+      let safeCenterX = anchorCenterX;
+
+      if (maxCenterX >= minCenterX) {
+        safeCenterX = Math.min(Math.max(anchorCenterX, minCenterX), maxCenterX);
+      } else {
+        safeCenterX = viewportWidth / 2;
+      }
+
+      popup.style.setProperty('--popup-left', `${safeCenterX}px`);
+
+      const popupLeftEdge = safeCenterX - popupWidth / 2;
+      const rawArrowCenter = anchorCenterX - popupLeftEdge;
+      const arrowCenter = Math.min(Math.max(rawArrowCenter, 24), Math.max(24, popupWidth - 24));
+      popup.style.setProperty('--arrow-left', `${arrowCenter}px`);
+    }
+
+    function showPopup(category, anchorEl) {
+      if (!category || !anchorEl || !anchorEl.isConnected) return;
+      hideAllPopups();
+      const popupVersion = state.popupVersion;
+
+      const container = document.getElementById('popup-container');
+      const popup = document.createElement('div');
+      popup.className = 'app-popup';
+      popup.dataset.categoryId = category.id;
+      popup.style.visibility = 'hidden';
+
+      const inner = document.createElement('div');
+      inner.className = 'app-popup-inner';
+
+      if (!Array.isArray(category.apps) || category.apps.length === 0) {
+        const emptyZone = document.createElement('div');
+        emptyZone.className = 'drop-zone-empty';
+        emptyZone.innerHTML = '拖入桌面快捷方式<br>即可添加到这里';
+
+        emptyZone.addEventListener('dragenter', (event) => {
+          event.preventDefault();
+          emptyZone.classList.add('drag-active');
+        });
+        emptyZone.addEventListener('dragover', (event) => {
+          event.preventDefault();
+        });
+        emptyZone.addEventListener('dragleave', (event) => {
+          event.preventDefault();
+          emptyZone.classList.remove('drag-active');
+        });
+        emptyZone.addEventListener('drop', async (event) => {
+          event.preventDefault();
+          emptyZone.classList.remove('drag-active');
+          const files = event.dataTransfer.files;
+          if (!files || files.length === 0) return;
+
+          const filePaths = [];
+          for (let index = 0; index < files.length; index += 1) {
+            filePaths.push(files[index].path);
+          }
+
+          const result = await dockApi.invoke('add-shortcuts-to-category', filePaths, category.id);
+          if (result && result.success) {
+            await refreshDock();
+          }
+        });
+
+        inner.appendChild(emptyZone);
+      } else {
+        category.apps.forEach((appItem, index) => {
+          inner.appendChild(createAppItem(category, appItem, anchorEl, index));
+        });
+
+        const dropZone = document.createElement('div');
+        dropZone.className = 'drop-zone-empty';
+        dropZone.style.fontSize = '9px';
+        dropZone.style.padding = '6px 12px';
+        dropZone.style.borderRadius = '8px';
+        dropZone.style.gridColumn = '1 / -1';
+        dropZone.innerHTML = '拖入更多快捷方式';
+
+        dropZone.addEventListener('dragenter', (event) => {
+          event.preventDefault();
+          dropZone.classList.add('drag-active');
+        });
+        dropZone.addEventListener('dragover', (event) => {
+          event.preventDefault();
+        });
+        dropZone.addEventListener('dragleave', (event) => {
+          event.preventDefault();
+          dropZone.classList.remove('drag-active');
+        });
+        dropZone.addEventListener('drop', async (event) => {
+          event.preventDefault();
+          dropZone.classList.remove('drag-active');
+          const files = event.dataTransfer.files;
+          if (!files || files.length === 0) return;
+
+          const filePaths = [];
+          for (let index = 0; index < files.length; index += 1) {
+            filePaths.push(files[index].path);
+          }
+
+          const result = await dockApi.invoke('add-shortcuts-to-category', filePaths, category.id);
+          if (result && result.success) {
+            await refreshDock();
+          }
+        });
+
+        inner.appendChild(dropZone);
+      }
+
+      const arrow = document.createElement('div');
+      arrow.className = 'popup-arrow';
+      popup.appendChild(inner);
+      popup.appendChild(arrow);
+      container.appendChild(popup);
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          positionPopup(popup, anchorEl);
+          popup.style.visibility = '';
+          popup.classList.add('visible');
+        });
+      });
+
+      popup.addEventListener('mouseenter', () => clearHideTimer());
+      popup.addEventListener('mouseleave', () => startHideTimer());
+
+      state.activePopup = popup;
+      state.activeCategoryId = category.id;
+    }
+
+    function renderDock() {
+      const bar = document.getElementById('dock-bar');
+      const categories = state.dockData && Array.isArray(state.dockData.categories)
+        ? state.dockData.categories
+        : [];
+
+      bar.innerHTML = '';
+
+      if (categories.length === 0) {
+        bar.appendChild(createLoadingLabel('暂无分类'));
+      } else {
+        categories.forEach((category, index) => {
+          bar.appendChild(createCategoryItem(category));
+          if (index < categories.length - 1) {
+            bar.appendChild(createDivider());
+          }
+        });
+      }
+
+      bar.appendChild(createDivider());
+      bar.appendChild(createAddCategoryButton());
+      bar.appendChild(createDivider());
+      bar.appendChild(createSettingsButton());
+    }
+
+    function createAddCategoryButton() {
+      const button = document.createElement('div');
+      button.className = 'add-category-btn';
+      button.title = '新建分类';
+      button.innerHTML = createSvgIcon('M12 5v14M5 12h14', '0 0 24 24');
+      button.addEventListener('click', async () => {
+        const name = window.prompt('分类名称', '新分类');
+        if (name === null) return;
+        const trimmedName = name.trim();
+        if (!trimmedName) return;
+        const icon = (window.prompt('分类图标', '📁') || '📁').trim() || '📁';
+
+        if (!state.dockData || !Array.isArray(state.dockData.categories)) {
+          state.dockData = { categories: [] };
+        }
+
+        state.dockData.categories.push({
+          id: `cat-${Date.now().toString(36)}-${Math.random().toString(16).slice(2, 6)}`,
+          name: trimmedName,
+          icon,
+          apps: []
+        });
+
+        await dockApi.invoke('save-data', state.dockData);
+        await refreshDock();
+      });
+      return button;
+    }
+
+    function createSettingsButton() {
+      const button = document.createElement('div');
+      button.className = 'settings-btn';
+      button.title = '打开设置';
+      button.innerHTML = createSvgIcon('M12 15.5A3.5 3.5 0 1 0 12 8.5a3.5 3.5 0 0 0 0 7zm8.5-3.5a1.5 1.5 0 0 0 .03-.31l2.02-1.58a.5.5 0 0 0 .12-.64l-1.9-3.29a.5.5 0 0 0-.61-.22l-2.39.96a7.07 7.07 0 0 0-1.37-.79l-.36-2.54A.5.5 0 0 0 15.54 2h-3.08a.5.5 0 0 0-.5.43l-.36 2.54c-.48.18-.94.44-1.37.79l-2.39-.96a.5.5 0 0 0-.61.22l-1.9 3.29a.5.5 0 0 0 .12.64l2.02 1.58a7.5 7.5 0 0 0 0 .62l-2.02 1.58a.5.5 0 0 0-.12.64l1.9 3.29c.13.22.39.31.61.22l2.39-.96c.43.35.89.61 1.37.79l.36 2.54c.05.24.26.43.5.43h3.08c.24 0 .45-.19.5-.43l.36-2.54c.48-.18.94-.44 1.37-.79l2.39.96c.22.09.48 0 .61-.22l1.9-3.29a.5.5 0 0 0-.12-.64l-2.02-1.58c.02-.2.03-.41.03-.62z', '0 0 24 24');
+      button.addEventListener('click', () => {
+        dockApi.invoke('open-settings');
+      });
+      return button;
+    }
+
+    function repositionActivePopup() {
+      if (!state.activePopup || !state.activeCategoryId) return;
+      const anchor = document.querySelector(`[data-category-id="${state.activeCategoryId}"]`);
+      if (!anchor) return;
+      positionPopup(state.activePopup, anchor);
+    }
+
+    document.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+      if (dockApi) {
+        dockApi.invoke('open-settings');
+      }
+    });
+
+    document.addEventListener('dragover', (event) => event.preventDefault());
+    document.addEventListener('drop', (event) => event.preventDefault());
+    document.addEventListener('dragend', () => {
+      state.isDragging = false;
+      document.getElementById('drag-overlay').classList.remove('visible');
+      document.querySelectorAll('.category-item.drag-over').forEach((element) => element.classList.remove('drag-over'));
+    });
+
+    window.addEventListener('resize', () => {
+      repositionActivePopup();
+    });
+
+    async function init() {
+      try {
+        if (!dockApi) {
+          throw new Error('preload API 未加载');
+        }
+        await refreshDock();
+        dockApi.on('data-updated', async () => {
+          await refreshDock(state.activeCategoryId);
+        });
+      } catch (error) {
+        showLoadError(error);
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

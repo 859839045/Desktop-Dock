@@ -1,0 +1,12 @@
+{
+  "name": "desktop-dock",
+  "version": "1.0.0",
+  "description": "桌面分类导航悬浮栏",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^28.0.0"
+  }
+}
